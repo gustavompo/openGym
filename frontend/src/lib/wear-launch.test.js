@@ -6,6 +6,7 @@ import {
   launchTriggerFor,
   maybeLaunchWatch,
   setWearLaunchDriver,
+  setsDoneTotal,
   wearLaunchStatus,
 } from './wear-launch.js'
 
@@ -15,6 +16,12 @@ const proj = ({ workout = null, rest = null } = {}) => ({
   rest: { running: false, endsAt: null, ...rest },
 })
 const workout = startedAt => ({ id: 'w1', startedAt })
+/** A session whose exercises carry the given done counts — the only field the set-completed edge reads. */
+const session = (done = [], startedAt = 1000) => ({
+  id: 'w1',
+  startedAt,
+  entries: done.map((setsDone, index) => ({ index, name: `e${index}`, setsDone, setsTotal: 4 })),
+})
 
 describe('wear-launch trigger policy', () => {
   beforeEach(() => {
@@ -75,6 +82,71 @@ describe('wear-launch trigger policy', () => {
     expect(launchKeys(proj({ workout: { id: 'abc' } })).workoutKey).toBe('abc')
     expect(launchKeys(proj()).workoutKey).toBe(null)
     expect(launchKeys(proj()).restKey).toBe(null)
+  })
+})
+
+describe('set-completed trigger', () => {
+  beforeEach(() => {
+    _resetWearLaunch()
+  })
+
+  it('launches when a set is marked done mid-workout', () => {
+    // One set was already done, the phone ticks the next one: 1 -> 2.
+    const after = proj({ workout: session([2, 0]) })
+    expect(launchTriggerFor(after, { workoutKey: '1000', restKey: null, setsKey: 1 })).toBe('set-completed')
+  })
+
+  it('counts every exercise, so a tick on any of them is the same edge', () => {
+    // The tick lands on the fourth exercise: its own row is 1/4, the session total went 5 -> 6.
+    const before = proj({ workout: session([2, 2, 1, 0]) })
+    const after = proj({ workout: session([2, 2, 1, 1]) })
+    expect(setsDoneTotal(before.workout)).toBe(5)
+    expect(setsDoneTotal(after.workout)).toBe(6)
+    expect(launchTriggerFor(after, { workoutKey: '1000', restKey: null, setsKey: 5 })).toBe('set-completed')
+  })
+
+  it('does not relaunch for a republish of the same done count', () => {
+    const same = proj({ workout: session([2, 1]) })
+    expect(launchTriggerFor(same, { workoutKey: '1000', restKey: null, setsKey: 3 })).toBe(null)
+  })
+
+  it('does not launch when a set is unticked', () => {
+    const unticked = proj({ workout: session([2, 1]) })
+    expect(launchTriggerFor(unticked, { workoutKey: '1000', restKey: null, setsKey: 4 })).toBe(null)
+  })
+
+  it('does not launch on the first publish after the link comes up mid-session', () => {
+    // No previous count means "no edge", not "every set was just completed".
+    const mid = proj({ workout: session([3, 2]) })
+    expect(launchTriggerFor(mid, { workoutKey: '1000', restKey: null, setsKey: null })).toBe(null)
+  })
+
+  it('prefers workout-start when a brand-new workout already has a set done', () => {
+    const fresh = proj({ workout: session([1, 0]) })
+    expect(launchTriggerFor(fresh, { workoutKey: null, restKey: null, setsKey: null })).toBe('workout-start')
+  })
+
+  it('is a no-op when it does not apply to a workout without entries', () => {
+    expect(setsDoneTotal(undefined)).toBe(null)
+    expect(setsDoneTotal({ id: 'w1' })).toBe(null)
+    expect(launchKeys(proj({ workout: workout(1000) })).setsKey).toBe(null)
+  })
+
+  it('drives one launch per tick, and the rate-limit floor swallows a tick inside it', async () => {
+    const driver = vi.fn(() => Promise.resolve({ requested: true, attempted: 1, nodes: 1 }))
+    setWearLaunchDriver(driver)
+    // The workout starts and the first set is done in the same publish: one launch, the stronger edge.
+    await maybeLaunchWatch(proj({ workout: session([1, 0]) }), 0)
+    expect(driver).toHaveBeenCalledTimes(1)
+    expect(driver).toHaveBeenLastCalledWith({ trigger: 'workout-start' })
+    // A tick 5 s later is inside the 15 s floor: dropped by design, not deferred.
+    await maybeLaunchWatch(proj({ workout: session([2, 0]) }), 5000)
+    expect(driver).toHaveBeenCalledTimes(1)
+    // The next tick after the floor launches, with the set edge's own name.
+    await maybeLaunchWatch(proj({ workout: session([3, 0]) }), 20000)
+    expect(driver).toHaveBeenCalledTimes(2)
+    expect(driver).toHaveBeenLastCalledWith({ trigger: 'set-completed' })
+    expect(wearLaunchStatus().setsKey).toBe(3)
   })
 })
 

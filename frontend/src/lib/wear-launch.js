@@ -23,6 +23,21 @@ export const LAUNCH_POLICY = {
   /** The trigger: a workout becoming active brings the watch up, exactly once per workout. */
   onWorkoutStart: true,
   /**
+   * A set marked done on the phone brings the watch up. Requested 2026-11-28: with the watch on
+   * its watchface (the app backgrounded), ticking a set on the phone did nothing at all, because
+   * the only edge enabled was the workout's start.
+   *
+   * The edge is the session's **total done count going up**, summed over the projection's
+   * `entries[].setsDone` — not "a rest started". Marking a set done is the user action; whether it
+   * starts a rest depends on the workout's rest setting, and the last set of an exercise often
+   * starts none. Unticking a set lowers the count and is deliberately not a trigger.
+   *
+   * Honest cost: a screen wake per set, on a watch the user may already be looking at. A launch on
+   * a watch whose app is already in front is a `singleTop` no-op, so the cost is the wake, not a
+   * restart. `minIntervalMs` still swallows a second tick inside the floor.
+   */
+  onSetCompleted: true,
+  /**
    * OFF as of the orchestrator's 2026-10-11 re-scope. A rest start is *not* a launch trigger: the
    * watch was already raised when the workout began, and it stays up while the workout runs, so a
    * completed set reaches it as a `state` frame. Turning this on makes the watch screen light up on
@@ -41,6 +56,8 @@ let driver = null
 let lastWorkoutKey = null
 /** Identity of the last running rest: its absolute deadline, which is new for each rest. */
 let lastRestKey = null
+/** The session's done-set total at the last publish, the edge "a set was just marked done". */
+let lastSetsKey = null
 let lastLaunchAt = null
 let calls = 0
 let lastResult = null
@@ -60,22 +77,46 @@ export function setWearLaunchDriver(fn) {
  * nothing else that changes between two rest starts of equal length. Two publishes of the same rest
  * therefore share a key and do not relaunch; a new rest has a new deadline and does.
  */
+/**
+ * How many sets the session has marked done, summed over every exercise, or null with no workout.
+ *
+ * Monotonic in normal use, which is what makes it a usable edge: a projection that merely repeats
+ * keeps the same number, and an untick lowers it rather than producing a false "completed".
+ */
+export function setsDoneTotal(workout) {
+  const entries = workout?.entries
+  if (!Array.isArray(entries)) return null
+  let total = 0
+  for (const entry of entries) {
+    const done = Number(entry?.setsDone)
+    if (Number.isFinite(done) && done > 0) total += Math.round(done)
+  }
+  return total
+}
+
 export function launchKeys(projection) {
   const workout = projection?.workout ?? null
   const rest = projection?.rest ?? null
   return {
     workoutKey: workout ? String(workout.startedAt ?? workout.id ?? '') : null,
     restKey: rest?.running && rest.endsAt ? String(rest.endsAt) : null,
+    setsKey: workout ? setsDoneTotal(workout) : null,
   }
 }
 
 /** The trigger this projection crosses, or null. Pure, so the policy is testable without a device. */
 export function launchTriggerFor(projection, prev) {
-  const { workoutKey, restKey } = launchKeys(projection)
+  const { workoutKey, restKey, setsKey } = launchKeys(projection)
   if (LAUNCH_POLICY.onEveryFrame) return 'every-frame'
   // Workout start wins over rest start when both edges land in the same publish (a workout that
   // begins already resting is still one launch, not two).
   if (LAUNCH_POLICY.onWorkoutStart && workoutKey && workoutKey !== prev.workoutKey) return 'workout-start'
+  // Both sides must be known: a link that comes up mid-session must not launch merely because the
+  // session already has sets done. It launches on the NEXT one, and the workout-start edge above
+  // has already covered the case where the session itself is new.
+  if (LAUNCH_POLICY.onSetCompleted && setsKey !== null && prev.setsKey !== null && setsKey > prev.setsKey) {
+    return 'set-completed'
+  }
   if (LAUNCH_POLICY.onRestStart && restKey && restKey !== prev.restKey) return 'rest-start'
   return null
 }
@@ -88,7 +129,7 @@ export function launchTriggerFor(projection, prev) {
  * publish path has to handle — the watch app not opening must not break the phone's save.
  */
 export function maybeLaunchWatch(projection, now = Date.now()) {
-  const prev = { workoutKey: lastWorkoutKey, restKey: lastRestKey }
+  const prev = { workoutKey: lastWorkoutKey, restKey: lastRestKey, setsKey: lastSetsKey }
   const trigger = launchTriggerFor(projection, prev)
   const next = launchKeys(projection)
   const rateLimited = lastLaunchAt !== null && now - lastLaunchAt < LAUNCH_POLICY.minIntervalMs
@@ -100,6 +141,7 @@ export function maybeLaunchWatch(projection, now = Date.now()) {
   }
   lastWorkoutKey = next.workoutKey
   lastRestKey = next.restKey
+  lastSetsKey = next.setsKey
   if (!trigger || rateLimited) return Promise.resolve(null)
   lastLaunchAt = now
   calls += 1
@@ -133,6 +175,7 @@ export function wearLaunchStatus() {
     policy: LAUNCH_POLICY,
     workoutKey: lastWorkoutKey,
     restKey: lastRestKey,
+    setsKey: lastSetsKey,
     lastLaunchAt,
     calls,
     result: lastResult,
@@ -146,6 +189,7 @@ export function _resetWearLaunch() {
   driver = null
   lastWorkoutKey = null
   lastRestKey = null
+  lastSetsKey = null
   lastLaunchAt = null
   calls = 0
   lastResult = null
