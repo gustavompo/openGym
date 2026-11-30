@@ -172,46 +172,80 @@ Do not "fix" either of them as part of a merge; do confirm they are still the *o
 
 ## 5. Merging upstream
 
-Because the wear changes are uncommitted, step 0 is not optional.
+**A `git merge` / `git rebase` does not work, and it is not a matter of resolving harder.** This fork's
+history descends from a condensed import whose merge base with upstream is `29f5f64f` (a GymLog
+commit); measured on 2026-11-29, `git merge upstream/main` into `wear-bridge` reports **11 764
+conflicted paths**. Re-apply the bridge as a patch instead.
 
 ```powershell
-# 0. COMMIT FIRST — otherwise the merge has nothing to replay and a conflict can eat the bridge
-git checkout -b wear-bridge
-git add -A
-git commit -m "wear: phone-side bridge for the openGym Wear OS companion"
+cd F:/android/projects/opengym
+git fetch upstream
 
-# 1. see what arrived
-git fetch origin
-git log --oneline HEAD..origin/main
+# 1. what arrived, and what this branch is
+git log --oneline wear-bridge..upstream/main | wc -l     # 1804 as of v1.4.5
 
-# 2. replay the wear commits on top of it
-git rebase origin/main
+# 2. the bridge, as a diff against the base it was written on
+git diff v1.4.1..wear-bridge > C:/Users/gusta/bridge.patch
+
+# 3. re-apply it onto upstream, in a branch of its own
+git branch wear-bridge-<version> upstream/main
+git checkout wear-bridge-<version>
+git apply -3 C:/Users/gusta/bridge.patch
+
+# 4. resolve (see the table), then verify before anything is built
+git add -A && git commit -m "Merge upstream v<version> under the Gus watch bridge"
 ```
 
-Conflict hotspots, in the order they are likely to appear:
+**v1.4.5, measured 2026-11-29: 11 conflicted files, 45 in the patch.**
 
-| File | Why it conflicts | How to resolve |
+| File | Why | How |
 |---|---|---|
-| `frontend/src/store/useStore.js` | the biggest file in the app and the wear hooks are inside `persist` and the action table | keep both sides; the wear side is exactly one import pair, one `publishWear(S)` line after `set({ S })`, and the `applyWatchCommand` action |
-| `frontend/src/main.jsx` | six lines long, and the change is +2 | keep both |
-| `frontend/package.json` / `package-lock.json` | dependency churn | keep `cross-env`, then **re-run `npm install`** and let it rewrite the lockfile rather than resolving it by hand |
-| `frontend/android/app/build.gradle` | upstream edits its `dependencies` block | keep the `apply from: …keystore.gradle` line, which must stay **before** `android { }` |
-| `frontend/android/app/src/main/AndroidManifest.xml` | upstream adds components too | keep both service blocks; they are independent |
-| `frontend/android/variables.gradle` | one `ext` line | keep `playServicesWearableVersion` |
-| `frontend/android/app/src/main/res/values/strings.xml` | shared file, additive | keep both |
+| `.github/workflows/cla.yml`, `cla-issue.yml` | our patch adds them as drafts; upstream shipped the real ones | take upstream (`git checkout --theirs`) |
+| `frontend/android/variables.gradle` | upstream's whole `ext` block is newer (junit 1.3.0, espresso 3.7.0, cordova 14.0.1, assetDelivery, connectIq, the five `wear*` versions) | keep upstream's block, re-add **only** `wearRemoteInteractionsVersion` and `guavaVersion` |
+| `frontend/android/app/build.gradle` | `namespace =` vs `namespace`, and the dependency block | upstream's `namespace`/`buildFeatures` form; upstream's flavour-scoped wear + Garmin deps **plus** our three `implementation` lines (our classes are in `src/main`, so every variant must compile them) |
+| `frontend/android/app/src/main/AndroidManifest.xml` | upstream's manifest grew by ~340 lines | upstream's, plus `GusDataLayerService` and `GusSessionService`. Our listener stays on `/opengym/wear`; upstream's is on `/opengym/event/`, so neither sees the other's frames |
+| `MainActivity.java` | the plugin list | upstream's, plus `registerPlugin(GusBridgePlugin.class)` next to `WatchBridgePlugin` |
+| `res/values/strings.xml` | both add channel strings | keep both (no shared resource names) |
+| `frontend/src/main.jsx`, `frontend/src/store/useStore.js` | imports | upstream's plus ours (`startWearLink`, `publishWear`, `applyWatchCommandTo`) |
+| `frontend/package.json`, `package-lock.json` | upstream's deps moved a long way | upstream's, plus `cross-env` (Windows needs it for `build:mobile`), then `npm install --package-lock-only` — never resolve the lockfile by hand |
 
-After the rebase:
+Verify, in this order, before building:
 
 ```powershell
-pwsh -File scripts/build-android.ps1 -SkipNodeModules -SkipClean   # must still compile
-cd frontend; npx vitest run                                        # only the two known upstream failures
-cd android; .\gradlew.bat :app:testDebugUnitTest                   # 42 green
-apksigner verify --print-certs app\build\outputs\apk\debug\app-debug.apk   # signer must still be c60a14…
+git grep -n "^<<<<<<< \|^>>>>>>> " -- .            # must be empty
+python -c "import xml.dom.minidom;xml.dom.minidom.parse('frontend/android/app/src/main/AndroidManifest.xml')"
+python -c "import json;json.load(open('frontend/package.json'))"   # our python writes strip the closing brace more often than you would think
+cd frontend; npx vitest run src/lib/wear-*.test.js                   # 121, ours only
+cd android;  .\gradlew.bat :app:testSideloadDebugUnitTest            # 169 (ours + upstream's)
 ```
 
-Then re-check the two rules in §3.3 against whatever upstream did to the store's save path — rule 1 in
-particular depends on `publishWear`/`rev` being reached on every save, and an upstream refactor of
-`persist` is the one plausible way to break the watch silently.
+`JAVA_HOME` must be JDK **21**, not the JDK 25 that Android Studio's `jbr` now ships (Gradle 8.14.3
+dies with `Unsupported class file major version 69`): `%USERPROFILE%\.jdks\jbr-21.0.11`. The build
+script already prefers it.
+
+### 5.1 Two watch apps live in this one build
+
+Upstream ships its own Wear OS app (`frontend/android/wear/`, beta since v1.4.4). Both it and ours
+talk to the same phone app, and they do not collide anywhere that matters:
+
+| | Ours (the Gus bridge) | Upstream's |
+|---|---|---|
+| Capacitor plugin | `WearBridge` → `GusBridgePlugin` | `WatchBridge` → `WatchBridgePlugin` (`src/gms`, stub in `src/fdroid`) |
+| Data Layer paths | `/opengym/wear` | `/opengym/snapshot`, `/opengym/event/`, `/opengym/still/`, `/opengym/open` |
+| Listener service | `GusDataLayerService` (`MESSAGE_RECEIVED` + `DATA_CHANGED` on `/opengym/wear`) | `WatchListenerService` (`DATA_CHANGED` on `/opengym/event/`) |
+| Foreground service | `GusSessionService` | `RestTimerService` |
+| JS | `lib/wear-*.js` | `lib/watch-sync.js`, `lib/watch-relay.js` |
+| Watch app | `gustavompo/opengym-wearos` | `frontend/android/wear/` in this repo |
+
+**Only one watch app can be installed at a time**: both use applicationId `ch.duartesantos.opengym`
+and must be signed with the same key. Switching between them is an APK swap on the watch, nothing on
+the phone.
+
+Our classes carry the **`Gus` prefix** (`GusBridgePlugin`, `GusDataLayer`, `GusDataLayerService`,
+`GusLaunch`, `GusLink`, `GusLinkPolicy`, `GusNodeSet`, `GusSessionService`, `GusStateCache`,
+`GusWire`) so that a future upstream pull never has to guess which side a class belongs to. What stays
+unprefixed on purpose, because the watch app and the JS depend on the strings: the plugin name
+(`WearBridge`), the path (`/opengym/wear`), the notification channel ids and the JS module names.
 
 ## 6. Where the contract lives
 
