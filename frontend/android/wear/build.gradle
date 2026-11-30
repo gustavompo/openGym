@@ -22,6 +22,12 @@ def phoneCode = (phoneGradle =~ /versionCode\s+(\d+)/)[0][1] as int
 def phoneName = (phoneGradle =~ /versionName\s+"([^"]+)"/)[0][1]
 ext.WEAR_VERSION_OFFSET = 10000
 
+// The shared signing identity. Upstream's wear module ships without one, so a plain build signs
+// with AGP's debug key and the Wearable Data Layer then ignores it against the phone app (it
+// matches on applicationId AND signing certificate, silently). Same script the phone module uses;
+// it does nothing when keystore.properties is absent, so a build without the shared key still works.
+apply from: rootProject.file('keystore.gradle')
+
 android {
     namespace = "ch.duartesantos.opengym.wear"
     compileSdk = rootProject.ext.compileSdkVersion
