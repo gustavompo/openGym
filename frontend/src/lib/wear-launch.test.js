@@ -5,7 +5,7 @@ import {
   launchKeys,
   launchTriggerFor,
   maybeLaunchWatch,
-  setGusLaunchDriver,
+  setWearLaunchDriver,
   setsDoneTotal,
   wearLaunchStatus,
 } from './wear-launch.js'
@@ -134,7 +134,7 @@ describe('set-completed trigger', () => {
 
   it('drives one launch per tick, and the rate-limit floor swallows a tick inside it', async () => {
     const driver = vi.fn(() => Promise.resolve({ requested: true, attempted: 1, nodes: 1 }))
-    setGusLaunchDriver(driver)
+    setWearLaunchDriver(driver)
     // The workout starts and the first set is done in the same publish: one launch, the stronger edge.
     await maybeLaunchWatch(proj({ workout: session([1, 0]) }), 0)
     expect(driver).toHaveBeenCalledTimes(1)
@@ -157,7 +157,7 @@ describe('wear-launch driver', () => {
 
   it('calls the driver once per trigger and reports the trigger name', async () => {
     const driver = vi.fn(() => Promise.resolve({ requested: true, attempted: 1, nodes: 1 }))
-    setGusLaunchDriver(driver)
+    setWearLaunchDriver(driver)
     for (const t of [0, 100, 200, 300]) await maybeLaunchWatch(proj({ workout: workout(1000) }), t)
     expect(driver).toHaveBeenCalledTimes(1)
     expect(driver).toHaveBeenCalledWith({ trigger: 'workout-start' })
@@ -166,7 +166,7 @@ describe('wear-launch driver', () => {
 
   it('rate-limits two different triggers that land inside minIntervalMs', async () => {
     const driver = vi.fn(() => Promise.resolve({ requested: true }))
-    setGusLaunchDriver(driver)
+    setWearLaunchDriver(driver)
     await maybeLaunchWatch(proj({ workout: workout(1000) }), 0)
     // A SECOND workout (a genuinely different trigger) immediately after: inside the window, so
     // suppressed. This is what a burst of publishes must not be able to defeat.
@@ -187,20 +187,20 @@ describe('wear-launch driver', () => {
     await maybeLaunchWatch(proj({ workout: workout(1000) }), 0)
     expect(wearLaunchStatus().workoutKey).toBe(null)
     const driver = vi.fn(() => Promise.resolve({ requested: true }))
-    setGusLaunchDriver(driver)
+    setWearLaunchDriver(driver)
     await maybeLaunchWatch(proj({ workout: workout(1000) }), 1)
     expect(driver).toHaveBeenCalledTimes(1)
     expect(driver).toHaveBeenCalledWith({ trigger: 'workout-start' })
   })
 
   it('records a driver failure instead of rejecting the publish path', async () => {
-    setGusLaunchDriver(() => Promise.reject(new Error('no play services')))
+    setWearLaunchDriver(() => Promise.reject(new Error('no play services')))
     await expect(maybeLaunchWatch(proj({ workout: workout(1000) }), 0)).resolves.toEqual({ requested: false })
     expect(wearLaunchStatus().error).toBe('no play services')
   })
 
   it('never throws from the publish path when the projection is malformed', () => {
-    setGusLaunchDriver(() => Promise.resolve({ requested: true }))
+    setWearLaunchDriver(() => Promise.resolve({ requested: true }))
     expect(() => maybeLaunchWatch(undefined, 0)).not.toThrow()
     expect(() => maybeLaunchWatch({ rest: {} }, 0)).not.toThrow()
   })

@@ -115,7 +115,7 @@ async function boot({ rest = null, cur = 0 } = {}) {
   const ctx = await jsContext()
   ctx.useStore.setState({ S: { ...doc(), active: { ...doc().active, cur } }, user: null, ready: false })
   ctx.useUI.setState({ timer: rest })
-  await ctx.link.startGusLink()
+  await ctx.link.startWearLink()
   return ctx
 }
 

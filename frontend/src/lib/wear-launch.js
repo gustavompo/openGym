@@ -64,7 +64,7 @@ let lastResult = null
 let lastError = null
 
 /** Installed by `lib/wear-link.js` when the link starts. Returns the previous driver (for tests). */
-export function setGusLaunchDriver(fn) {
+export function setWearLaunchDriver(fn) {
   const previous = driver
   driver = typeof fn === 'function' ? fn : null
   return previous
