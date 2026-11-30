@@ -34,7 +34,13 @@
 param(
     [switch]$Release,
     [switch]$SkipNodeModules,
-    [switch]$SkipClean
+    [switch]$SkipClean,
+    # Upstream v1.4.5 split the app into the `channel` flavours (sideload / play / fdroid / offline).
+    # `sideload` is the default flavour and the one whose APK pairs with the watch app: same
+    # applicationId, and it carries the Play services watch bridge. `fdroid` and `offline` have
+    # their own WatchBridgePlugin stub, so the watch link does nothing there.
+    [ValidateSet('sideload', 'play', 'fdroid', 'offline')]
+    [string]$Flavor = 'sideload'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -110,7 +116,9 @@ try {
 Write-Step "gradlew assemble$variant"
 Push-Location $androidDir
 try {
-    $assembleTask = 'assemble' + $variant.Substring(0,1).ToUpper() + $variant.Substring(1)
+    $assembleTask = 'assemble' + $Flavor.Substring(0,1).ToUpper() + $Flavor.Substring(1) +
+                    $variant.Substring(0,1).ToUpper() + $variant.Substring(1)
+    Write-Host "  flavour = $Flavor (see docs/WEAR_FORK.md)"
     $tasks = @()
     if (-not $SkipClean) { $tasks += 'clean' }
     $tasks += $assembleTask
@@ -119,7 +127,7 @@ try {
 } finally { Pop-Location }
 
 # --- 4. report -------------------------------------------------------------
-$apkDir = Join-Path $androidDir "app\build\outputs\apk\$variant"
+$apkDir = Join-Path $androidDir "app\build\outputs\apk\$Flavor\$variant"
 $apks   = Get-ChildItem -Path $apkDir -Filter '*.apk' -ErrorAction SilentlyContinue |
           Sort-Object LastWriteTime -Descending
 if (-not $apks) { Fail "no APK produced in $apkDir" }
