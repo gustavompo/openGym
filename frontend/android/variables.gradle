@@ -38,3 +38,4 @@ ext {
     // interface-only `listenablefuture` artifact to `9999.0-empty-to-avoid-conflict-with-guava`,
     // so the class only exists if full Guava is on the classpath.
     guavaVersion = '31.1-android'
+}
