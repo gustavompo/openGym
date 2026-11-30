@@ -1,5 +1,5 @@
 // The workout-scoped foreground service (M4.7), driven from the projection. Native half:
-// `android/app/src/main/java/ch/duartesantos/opengym/WearSessionService.java`, started through the
+// `android/app/src/main/java/ch/duartesantos/opengym/GusSessionService.java`, started through the
 // `WearBridge.session()` plugin method.
 //
 // Why it exists at all, measured: ~50 s after openGym stops being visible Android's

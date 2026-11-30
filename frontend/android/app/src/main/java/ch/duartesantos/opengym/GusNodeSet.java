@@ -12,9 +12,9 @@ import java.util.Set;
  * come and go, and node connect/disconnect is an ordinary event rather than an error. Order is
  * insertion order, so a broadcast to "all nodes" is deterministic for a log or a test.
  *
- * <p>Pure {@code java.util}, therefore unit-tested on the JVM ({@code WearNodeSetTest}).
+ * <p>Pure {@code java.util}, therefore unit-tested on the JVM ({@code GusNodeSetTest}).
  */
-public final class WearNodeSet {
+public final class GusNodeSet {
 
     private final Set<String> ids = new LinkedHashSet<>();
 

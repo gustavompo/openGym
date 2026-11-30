@@ -15,7 +15,7 @@ import org.junit.Test;
  * optimistically is worse than refusing it. The refusal has to be {@code busy}, which is the one
  * reason the watch retries.
  */
-public class WearLinkPolicyTest {
+public class GusLinkPolicyTest {
 
     private static final String HELLO = "{\"v\":1,\"type\":\"hello\",\"role\":\"watch\",\"proto\":[1],\"sentAt\":1791676082855}";
     private static final String COMMAND =
@@ -27,25 +27,25 @@ public class WearLinkPolicyTest {
         for (boolean js : new boolean[] {false, true}) {
             assertEquals(
                     "JS attached=" + js,
-                    WearLinkPolicy.Action.SERVE_HELLO_AND_STATE,
-                    WearLinkPolicy.decide(WearWire.parse(HELLO), js));
+                    GusLinkPolicy.Action.SERVE_HELLO_AND_STATE,
+                    GusLinkPolicy.decide(GusWire.parse(HELLO), js));
         }
     }
 
     @Test
     public void aCommandWithNoJsIsRefusedNotFaked() {
-        assertEquals(WearLinkPolicy.Action.REJECT_COMMAND, WearLinkPolicy.decide(WearWire.parse(COMMAND), false));
+        assertEquals(GusLinkPolicy.Action.REJECT_COMMAND, GusLinkPolicy.decide(GusWire.parse(COMMAND), false));
     }
 
     @Test
     public void aCommandWithJsIsHandedToJs() {
-        assertEquals(WearLinkPolicy.Action.HAND_TO_JS, WearLinkPolicy.decide(WearWire.parse(COMMAND), true));
+        assertEquals(GusLinkPolicy.Action.HAND_TO_JS, GusLinkPolicy.decide(GusWire.parse(COMMAND), true));
     }
 
     @Test
     public void aPingIsAnsweredNativelyTooSoAProbeWorksWhileFrozen() {
-        assertEquals(WearLinkPolicy.Action.PONG, WearLinkPolicy.decide(WearWire.parse(PING), false));
-        assertEquals(WearLinkPolicy.Action.PONG, WearLinkPolicy.decide(WearWire.parse(PING), true));
+        assertEquals(GusLinkPolicy.Action.PONG, GusLinkPolicy.decide(GusWire.parse(PING), false));
+        assertEquals(GusLinkPolicy.Action.PONG, GusLinkPolicy.decide(GusWire.parse(PING), true));
     }
 
     @Test
@@ -58,22 +58,22 @@ public class WearLinkPolicyTest {
             "not json",
         };
         for (String text : ignored) {
-            assertEquals("ignored: " + text, WearLinkPolicy.Action.IGNORE, WearLinkPolicy.decide(WearWire.parse(text), true));
+            assertEquals("ignored: " + text, GusLinkPolicy.Action.IGNORE, GusLinkPolicy.decide(GusWire.parse(text), true));
         }
-        assertEquals(WearLinkPolicy.Action.IGNORE, WearLinkPolicy.decide(null, true));
+        assertEquals(GusLinkPolicy.Action.IGNORE, GusLinkPolicy.decide(null, true));
     }
 
     @Test
     public void theRefusalIsTheProtocolsOwnRejectedOutcomeUnderTheSameId() {
-        WearWire.Frame command = WearWire.parse(COMMAND);
-        WearWire.Frame ack = WearWire.parse(WearLinkPolicy.jsUnavailableAck(command, 17, 1791665134950L));
+        GusWire.Frame command = GusWire.parse(COMMAND);
+        GusWire.Frame ack = GusWire.parse(GusLinkPolicy.jsUnavailableAck(command, 17, 1791665134950L));
         assertNotNull(ack);
-        assertEquals(WearWire.TYPE_ACK, ack.type);
+        assertEquals(GusWire.TYPE_ACK, ack.type);
         assertEquals("the id the watch issued it under, so its retry is idempotent", "c-1791665134901-4", ack.id);
-        assertEquals(WearWire.ACK_REJECTED, ack.result);
+        assertEquals(GusWire.ACK_REJECTED, ack.result);
         // `busy`, not `invalid` — see theRetryableReasonIsTheOnlyHonestOne. This assertion originally
         // said REASON_INVALID, which encoded a design that contradicts the fixed contract.
-        assertEquals(WearWire.REASON_BUSY, ack.reason);
+        assertEquals(GusWire.REASON_BUSY, ack.reason);
         assertEquals(17L, ack.rev);
         assertEquals(1791665134950L, ack.sentAt);
     }
@@ -87,10 +87,10 @@ public class WearLinkPolicyTest {
      */
     @Test
     public void theRetryableReasonIsTheOnlyHonestOne() {
-        String[] terminalOnTheWatch = {WearWire.REASON_STALE, WearWire.REASON_NO_WORKOUT, WearWire.REASON_INVALID};
-        WearWire.Frame ack = WearWire.parse(WearLinkPolicy.jsUnavailableAck(WearWire.parse(COMMAND), 17, 1));
+        String[] terminalOnTheWatch = {GusWire.REASON_STALE, GusWire.REASON_NO_WORKOUT, GusWire.REASON_INVALID};
+        GusWire.Frame ack = GusWire.parse(GusLinkPolicy.jsUnavailableAck(GusWire.parse(COMMAND), 17, 1));
         assertNotNull(ack);
-        assertEquals(WearWire.REASON_BUSY, ack.reason);
+        assertEquals(GusWire.REASON_BUSY, ack.reason);
         for (String terminal : terminalOnTheWatch) {
             assertNotEquals("a " + terminal + " refusal would end the watch's retries", terminal, ack.reason);
         }
@@ -98,15 +98,15 @@ public class WearLinkPolicyTest {
 
     @Test
     public void theRefusalIsDeterministicSoBothTheImmediateAndTheTimedOutPathSendsOneShape() {
-        WearWire.Frame command = WearWire.parse(COMMAND);
+        GusWire.Frame command = GusWire.parse(COMMAND);
         assertEquals(
-                WearLinkPolicy.jsUnavailableAck(command, 17, 1000),
-                WearLinkPolicy.jsUnavailableAck(WearWire.parse(COMMAND), 17, 1000));
+                GusLinkPolicy.jsUnavailableAck(command, 17, 1000),
+                GusLinkPolicy.jsUnavailableAck(GusWire.parse(COMMAND), 17, 1000));
     }
 
     @Test
     public void anEmptyCacheStillProducesARevTheWatchCanUse() {
-        WearWire.Frame ack = WearWire.parse(WearLinkPolicy.jsUnavailableAck(WearWire.parse(COMMAND), -1, 5));
+        GusWire.Frame ack = GusWire.parse(GusLinkPolicy.jsUnavailableAck(GusWire.parse(COMMAND), -1, 5));
         assertNotNull(ack);
         assertEquals(0L, ack.rev);
     }

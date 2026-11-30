@@ -15,10 +15,10 @@ package ch.duartesantos.opengym;
  *       retry stays idempotent.
  * </ul>
  *
- * <p>Separated from {@link WearLink} (which needs Android's Handler and Context) so the decision
- * itself is unit-tested on a plain JVM: {@code WearLinkPolicyTest}.
+ * <p>Separated from {@link GusLink} (which needs Android's Handler and Context) so the decision
+ * itself is unit-tested on a plain JVM: {@code GusLinkPolicyTest}.
  */
-public final class WearLinkPolicy {
+public final class GusLinkPolicy {
 
     public enum Action {
         /** Answer {@code hello} ourselves, then the cached {@code state} frame if there is one. */
@@ -33,23 +33,23 @@ public final class WearLinkPolicy {
         IGNORE,
     }
 
-    private WearLinkPolicy() {}
+    private GusLinkPolicy() {}
 
     /**
      * @param frame      the decoded inbound frame, or null when it did not decode
      * @param jsAttached whether a live WebView has registered itself with the bridge
      */
-    public static Action decide(WearWire.Frame frame, boolean jsAttached) {
+    public static Action decide(GusWire.Frame frame, boolean jsAttached) {
         if (frame == null) return Action.IGNORE;
-        if (WearWire.TYPE_HELLO.equals(frame.type)) {
+        if (GusWire.TYPE_HELLO.equals(frame.type)) {
             // Answered whether or not JS is attached: this is the one frame that must work while the
             // process is frozen, and it is the whole reason the cache exists.
             return Action.SERVE_HELLO_AND_STATE;
         }
-        if (WearWire.TYPE_COMMAND.equals(frame.type)) {
+        if (GusWire.TYPE_COMMAND.equals(frame.type)) {
             return jsAttached ? Action.HAND_TO_JS : Action.REJECT_COMMAND;
         }
-        if (WearWire.TYPE_PING.equals(frame.type)) return Action.PONG;
+        if (GusWire.TYPE_PING.equals(frame.type)) return Action.PONG;
         return Action.IGNORE;
     }
 
@@ -68,7 +68,7 @@ public final class WearLinkPolicy {
      * <p>The {@code rev} is the cached one, so the watch's high-water mark is unaffected by a
      * refusal.
      */
-    public static String jsUnavailableAck(WearWire.Frame command, long cachedRev, long now) {
-        return WearWire.encodeAck(command.id, WearWire.ACK_REJECTED, WearWire.REASON_BUSY, Math.max(cachedRev, 0), now);
+    public static String jsUnavailableAck(GusWire.Frame command, long cachedRev, long now) {
+        return GusWire.encodeAck(command.id, GusWire.ACK_REJECTED, GusWire.REASON_BUSY, Math.max(cachedRev, 0), now);
     }
 }

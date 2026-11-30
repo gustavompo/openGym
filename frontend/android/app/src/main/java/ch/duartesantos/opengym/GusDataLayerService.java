@@ -18,7 +18,7 @@ import java.util.List;
  * JS, no Capacitor bridge and no {@code accept()} on its own sockets. This service is the one
  * component AMS will unfreeze the process for, so it is where the watch has to be answered from.
  *
- * <p>It is also why nothing here needs JS: {@link WearLink} answers a {@code hello} and a
+ * <p>It is also why nothing here needs JS: {@link GusLink} answers a {@code hello} and a
  * {@code ping} from native code and the persisted cache, and only a {@code command} — which must go
  * through openGym's own store actions — is handed on.
  *
@@ -30,26 +30,26 @@ import java.util.List;
  * protect — every path but ours is ignored, and no frame can do anything except move the phone's own
  * workout forward through JS, which the phone's own buttons do too.
  */
-public class WearDataLayerService extends WearableListenerService {
+public class GusDataLayerService extends WearableListenerService {
 
-    private static final String TAG = "WearDataLayerService";
+    private static final String TAG = "GusDataLayerService";
 
     @Override
     public void onCreate() {
         super.onCreate();
         // Loads the persisted cache before the first frame arrives: a `hello` that lands in the same
         // wake-up as this service must not be answered with "nothing to report".
-        WearLink.install(getApplicationContext());
+        GusLink.install(getApplicationContext());
     }
 
     @Override
     public void onMessageReceived(MessageEvent event) {
-        if (event == null || !WearWire.PATH.equals(event.getPath())) return;
+        if (event == null || !GusWire.PATH.equals(event.getPath())) return;
         byte[] data = event.getData();
-        if (data == null || data.length == 0 || data.length > WearWire.MAX_FRAME_CHARS) return;
+        if (data == null || data.length == 0 || data.length > GusWire.MAX_FRAME_CHARS) return;
         String frame = new String(data, StandardCharsets.UTF_8);
         Log.i(TAG, "message from " + event.getSourceNodeId() + " (" + frame.length() + " chars)");
-        WearLink.get(getApplicationContext()).onInbound(event.getSourceNodeId(), frame);
+        GusLink.get(getApplicationContext()).onInbound(event.getSourceNodeId(), frame);
     }
 
     @Override
@@ -58,9 +58,9 @@ public class WearDataLayerService extends WearableListenerService {
         // write one, but the filter is declared and the path is ours, so it is read the same way a
         // message is rather than silently dropped. The source node is unknown for a data event: the
         // URI carries the writing node, which is the watch here.
-        for (String frame : WearDataLayer.framesOf(events)) {
-            Log.i(TAG, "data item on " + WearWire.PATH + " (" + frame.length() + " chars)");
-            WearLink.get(getApplicationContext()).onInbound(null, frame);
+        for (String frame : GusDataLayer.framesOf(events)) {
+            Log.i(TAG, "data item on " + GusWire.PATH + " (" + frame.length() + " chars)");
+            GusLink.get(getApplicationContext()).onInbound(null, frame);
         }
     }
 
@@ -68,18 +68,18 @@ public class WearDataLayerService extends WearableListenerService {
     public void onConnectedNodes(List<Node> connected) {
         List<String> ids = new ArrayList<>();
         if (connected != null) for (Node node : connected) ids.add(node.getId());
-        WearLink.get(getApplicationContext()).onConnectedNodes(ids);
+        GusLink.get(getApplicationContext()).onConnectedNodes(ids);
     }
 
     @Override
     public void onPeerConnected(Node node) {
         if (node == null) return;
-        WearLink.get(getApplicationContext()).onNodeConnected(node.getId());
+        GusLink.get(getApplicationContext()).onNodeConnected(node.getId());
     }
 
     @Override
     public void onPeerDisconnected(Node node) {
         if (node == null) return;
-        WearLink.get(getApplicationContext()).onNodeDisconnected(node.getId());
+        GusLink.get(getApplicationContext()).onNodeDisconnected(node.getId());
     }
 }

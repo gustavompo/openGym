@@ -1,5 +1,5 @@
 // The phone half of "the watch app opens itself" (M8). Native half:
-// `WearLaunch.java` + `WearLink.launchWatch()`, reached through the `WearBridge.launch()` plugin
+// `GusLaunch.java` + `GusLink.launchWatch()`, reached through the `WearBridge.launch()` plugin
 // method. Findings and raw measurements: `docs/notes/26-watch-autolaunch-findings.md`.
 //
 // Why this is a separate module from `wear-link.js`, exactly like `wear-session.js`: the *decision*
@@ -64,7 +64,7 @@ let lastResult = null
 let lastError = null
 
 /** Installed by `lib/wear-link.js` when the link starts. Returns the previous driver (for tests). */
-export function setWearLaunchDriver(fn) {
+export function setGusLaunchDriver(fn) {
   const previous = driver
   driver = typeof fn === 'function' ? fn : null
   return previous
@@ -185,7 +185,7 @@ export function wearLaunchStatus() {
 }
 
 /** Tests only: forget the driver and the edges, as a fresh process would. */
-export function _resetWearLaunch() {
+export function _resetGusLaunch() {
   driver = null
   lastWorkoutKey = null
   lastRestKey = null

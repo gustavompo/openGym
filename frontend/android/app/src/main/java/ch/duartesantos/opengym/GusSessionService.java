@@ -34,7 +34,7 @@ import android.util.Log;
  * that publishes state, so the two cannot disagree: whatever the projection says a workout is, that
  * is what the service is doing.
  */
-public class WearSessionService extends Service {
+public class GusSessionService extends Service {
 
     private static final String TAG = "WearSession";
 

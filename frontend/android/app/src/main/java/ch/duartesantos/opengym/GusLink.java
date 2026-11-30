@@ -20,7 +20,7 @@ import java.util.Map;
  *
  * <ul>
  *   <li>every frame JS hands to the bridge is also handed to the Data Layer, and every {@code state}
- *       frame is cached first ({@link WearStateCache}) — that cache is what answers a watch while the
+ *       frame is cached first ({@link GusStateCache}) — that cache is what answers a watch while the
  *       WebView is frozen;
  *   <li>every frame that arrives over the Data Layer is delivered to JS on the same Capacitor
  *       {@code frame} event the TCP socket uses, so {@code lib/wear-link.js} cannot tell the two
@@ -41,9 +41,9 @@ import java.util.Map;
  * <p>This class holds no protocol state of its own: {@code rev}, the projection and the applied-id
  * log stay in JS, where they always were.
  */
-public final class WearLink {
+public final class GusLink {
 
-    private static final String TAG = "WearLink";
+    private static final String TAG = "GusLink";
 
     /** How a frame reaches the page. Implemented by the Capacitor plugin. */
     public interface FrameSink {
@@ -61,16 +61,16 @@ public final class WearLink {
     static final long JS_ACK_TIMEOUT_MS = 3000;
 
     private static final int TRACE_LIMIT = 40;
-    private static WearLink singleton;
+    private static GusLink singleton;
 
     /** The single instance for this process; created by the plugin or by the listener service. */
-    public static synchronized WearLink get(Context ctx) {
-        if (singleton == null && ctx != null) singleton = new WearLink(ctx.getApplicationContext());
+    public static synchronized GusLink get(Context ctx) {
+        if (singleton == null && ctx != null) singleton = new GusLink(ctx.getApplicationContext());
         return singleton;
     }
 
     /** The instance if one exists, without creating it. */
-    public static synchronized WearLink peek() {
+    public static synchronized GusLink peek() {
         return singleton;
     }
 
@@ -80,17 +80,17 @@ public final class WearLink {
     }
 
     private final Context app;
-    private final WearStateCache cache;
-    private final WearNodeSet nodes = new WearNodeSet();
+    private final GusStateCache cache;
+    private final GusNodeSet nodes = new GusNodeSet();
     private final Handler handler;
     private final Map<String, Runnable> awaitingAck = new HashMap<>();
     private final LinkedList<String> trace = new LinkedList<>();
     private volatile FrameSink sink;
 
-    private WearLink(Context app) {
+    private GusLink(Context app) {
         this.app = app;
         this.handler = new Handler(Looper.getMainLooper());
-        this.cache = new WearStateCache(new File(app.getFilesDir(), WearStateCache.FILE_NAME));
+        this.cache = new GusStateCache(new File(app.getFilesDir(), GusStateCache.FILE_NAME));
     }
 
     // --- the page ---------------------------------------------------------------------------------
@@ -117,36 +117,36 @@ public final class WearLink {
      * is the single choke point for the document.
      */
     public void onJsFrame(String text) {
-        WearWire.Frame frame = WearWire.parse(text);
+        GusWire.Frame frame = GusWire.parse(text);
         if (frame == null) return;
-        if (WearWire.TYPE_STATE.equals(frame.type)) {
+        if (GusWire.TYPE_STATE.equals(frame.type)) {
             // Cached before it is sent: if the process is frozen the instant after this tap, the
             // frame the watch needs is already on disk. Never `opengym-state.json` (decision 3).
             cache.save(text, frame.rev, frame.sentAt >= 0 ? frame.sentAt : System.currentTimeMillis());
             note("js state rev=" + frame.rev);
-        } else if (WearWire.TYPE_ACK.equals(frame.type)) {
+        } else if (GusWire.TYPE_ACK.equals(frame.type)) {
             // The page answered a command it was handed: nothing is left to refuse.
             clearAckWatch(frame.id);
             note("js ack " + frame.id + " " + frame.result);
-        } else if (WearWire.TYPE_HELLO.equals(frame.type)) {
+        } else if (GusWire.TYPE_HELLO.equals(frame.type)) {
             note("js hello");
         }
-        WearDataLayer.sendFrame(app, text, nodes.ids());
+        GusDataLayer.sendFrame(app, text, nodes.ids());
     }
 
     /** A frame that arrived over a carrier. {@code nodeId} is null when the carrier has no node. */
     public void onInbound(String nodeId, String text) {
         if (text == null) return;
         if (nodeId != null) nodes.add(nodeId);
-        final WearWire.Frame frame = WearWire.parse(text);
-        switch (WearLinkPolicy.decide(frame, jsAttached())) {
+        final GusWire.Frame frame = GusWire.parse(text);
+        switch (GusLinkPolicy.decide(frame, jsAttached())) {
             case SERVE_HELLO_AND_STATE:
                 note("in hello from " + nodeId);
                 serveHelloAndState(nodeId);
                 break;
             case PONG:
                 note("in ping from " + nodeId);
-                WearDataLayer.send(app, nodeId, WearWire.encodePong(frame.t));
+                GusDataLayer.send(app, nodeId, GusWire.encodePong(frame.t));
                 break;
             case HAND_TO_JS:
                 handToJs(text, nodeId, frame.id);
@@ -175,8 +175,8 @@ public final class WearLink {
      * workout.
      */
     private void serveHelloAndState(String nodeId) {
-        WearDataLayer.send(app, nodeId, WearWire.encodeHello(
-                WearWire.ROLE_PHONE, System.currentTimeMillis(), new int[] {WearWire.PROTOCOL_VERSION}));
+        GusDataLayer.send(app, nodeId, GusWire.encodeHello(
+                GusWire.ROLE_PHONE, System.currentTimeMillis(), new int[] {GusWire.PROTOCOL_VERSION}));
         String cached = cache.frame();
         if (cached != null) {
             note("served cached state rev=" + cache.rev() + " to " + nodeId);
@@ -184,8 +184,8 @@ public final class WearLink {
             // for durability (it is what a watch that starts later reads), and the message is what
             // reaches the watch that just said hello without waiting on a store round trip. The
             // `rev` high-water mark makes the second copy a no-op.
-            WearDataLayer.putState(app, cached);
-            WearDataLayer.send(app, nodeId, cached);
+            GusDataLayer.putState(app, cached);
+            GusDataLayer.send(app, nodeId, cached);
         } else {
             note("no cached state to serve to " + nodeId);
         }
@@ -199,7 +199,7 @@ public final class WearLink {
     private void handToJs(String text, String nodeId, String commandId) {
         FrameSink page = sink;
         if (page == null || commandId == null) {
-            refuse(nodeId, WearWire.parse(text));
+            refuse(nodeId, GusWire.parse(text));
             return;
         }
         Runnable timeout = () -> {
@@ -209,7 +209,7 @@ public final class WearLink {
             }
             if (!unanswered) return;
             note("no js ack for " + commandId + " in " + JS_ACK_TIMEOUT_MS + "ms: refused");
-            refuse(nodeId, WearWire.parse(text));
+            refuse(nodeId, GusWire.parse(text));
         };
         synchronized (awaitingAck) {
             awaitingAck.put(commandId, timeout);
@@ -221,7 +221,7 @@ public final class WearLink {
         } catch (RuntimeException e) {
             clearAckWatch(commandId);
             note("could not hand " + commandId + " to js: " + e);
-            refuse(nodeId, WearWire.parse(text));
+            refuse(nodeId, GusWire.parse(text));
         }
     }
 
@@ -230,9 +230,9 @@ public final class WearLink {
      * bookkeeping — one id per tap, retried with that id — keeps working. Nothing is applied and
      * nothing is faked.
      */
-    private void refuse(String nodeId, WearWire.Frame command) {
+    private void refuse(String nodeId, GusWire.Frame command) {
         if (command == null) return;
-        WearDataLayer.send(app, nodeId, WearLinkPolicy.jsUnavailableAck(command, cache.rev(), System.currentTimeMillis()));
+        GusDataLayer.send(app, nodeId, GusLinkPolicy.jsUnavailableAck(command, cache.rev(), System.currentTimeMillis()));
     }
 
     private void clearAckWatch(String id) {
@@ -289,7 +289,7 @@ public final class WearLink {
 
     /** Asks the carrier who is connected and folds the answer in. Used when the page starts. */
     public void refreshNodes() {
-        WearDataLayer.connectedNodes(app, this::onConnectedNodes);
+        GusDataLayer.connectedNodes(app, this::onConnectedNodes);
     }
 
     // --- launch -----------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ public final class WearLink {
      * Brings the watch app to the front (M8, {@code docs/notes/26}; retry design {@code docs/notes/42}).
      *
      * <p>This is the one action the Data Layer itself cannot carry out: a frame reaches the watch's
-     * process but has no privilege to raise its activity. {@link WearLaunch} asks the watch's own
+     * process but has no privilege to raise its activity. {@link GusLaunch} asks the watch's own
      * Play services to do it, with a null node id so the helper enumerates connected watches at call
      * time rather than trusting this class's cached ledger, which can be stale.
      *
@@ -334,7 +334,7 @@ public final class WearLink {
         if (launchAttempts > LAUNCH_RETRY_DELAYS_MS.length) return 0;
         int attempt = ++launchAttempts;
         launchLastAttemptAt = System.currentTimeMillis();
-        boolean requested = WearLaunch.launch(app, null);
+        boolean requested = GusLaunch.launch(app, null);
         note("launch watch attempt " + attempt + "/" + (LAUNCH_RETRY_DELAYS_MS.length + 1)
                 + (requested ? " requested" : " could not be attempted"));
         if (attempt <= LAUNCH_RETRY_DELAYS_MS.length) {
@@ -353,12 +353,12 @@ public final class WearLink {
         if (now - launchLastAttemptAt < LAUNCH_REARM_QUIET_MS) return;
         launchLastAttemptAt = now;
         note("node reappeared inside the launch window: one more start request");
-        WearLaunch.launch(app, null);
+        GusLaunch.launch(app, null);
     }
 
     // --- state for the page's debug console and for the on-device evidence ------------------------
 
-    public WearStateCache cache() {
+    public GusStateCache cache() {
         return cache;
     }
 

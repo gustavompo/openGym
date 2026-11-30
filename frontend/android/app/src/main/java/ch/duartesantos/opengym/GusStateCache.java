@@ -28,9 +28,9 @@ import java.util.concurrent.TimeUnit;
  * code, and reading or writing it here would put two writers on one document.
  *
  * <p>Only {@link java.io.File} is used, so the whole publish → persist → restart → serve lifecycle
- * runs in a plain JVM unit test ({@code WearStateCacheTest}).
+ * runs in a plain JVM unit test ({@code GusStateCacheTest}).
  */
-public final class WearStateCache {
+public final class GusStateCache {
 
     private static final String MAGIC = "opengym-wear-state/1";
     /** Beside {@code opengym-state.json}, never on top of it. */
@@ -42,7 +42,7 @@ public final class WearStateCache {
     private long rev = -1;
     private long savedAt = 0;
 
-    public WearStateCache(File file) {
+    public GusStateCache(File file) {
         this.file = file;
         this.writer = Executors.newSingleThreadExecutor(new ThreadFactory() {
             @Override
@@ -83,8 +83,8 @@ public final class WearStateCache {
         // refuses anything else. Accepting an `ack` here would leave an in-memory frame that
         // disappears on the next restart, i.e. a cache that answers a `hello` differently
         // depending on how long the process has been up.
-        WearWire.Frame parsed = frameText == null ? null : WearWire.parse(frameText);
-        if (parsed == null || !WearWire.TYPE_STATE.equals(parsed.type)) return;
+        GusWire.Frame parsed = frameText == null ? null : GusWire.parse(frameText);
+        if (parsed == null || !GusWire.TYPE_STATE.equals(parsed.type)) return;
         synchronized (this) {
             this.frame = frameText;
             this.rev = rev;
@@ -193,8 +193,8 @@ public final class WearStateCache {
         // The frame is re-parsed before it is trusted: a half-written or edited file is an empty
         // cache, not a frame with a truncated JSON body.
         String frame = parts[3].trim();
-        WearWire.Frame parsed = WearWire.parse(frame);
-        if (parsed == null || !WearWire.TYPE_STATE.equals(parsed.type)) return null;
+        GusWire.Frame parsed = GusWire.parse(frame);
+        if (parsed == null || !GusWire.TYPE_STATE.equals(parsed.type)) return null;
         if (rev < 0 || rev != parsed.rev) return null;
         return new String[] {frame, Long.toString(rev), Long.toString(savedAt)};
     }

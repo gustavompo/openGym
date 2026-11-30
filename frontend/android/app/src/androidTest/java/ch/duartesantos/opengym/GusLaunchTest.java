@@ -34,7 +34,7 @@ import org.junit.runner.RunWith;
  * about.
  */
 @RunWith(AndroidJUnit4.class)
-public class WearLaunchShapeTest {
+public class GusLaunchTest {
 
     private static Context ctx() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -42,13 +42,13 @@ public class WearLaunchShapeTest {
 
     @Test
     public void ourIntentIsViewBrowsableWear() {
-        Intent intent = WearLaunch.intent();
+        Intent intent = GusLaunch.intent();
         assertEquals(Intent.ACTION_VIEW, intent.getAction());
         assertNotNull(intent.getCategories());
         assertTrue(intent.getCategories().contains(Intent.CATEGORY_BROWSABLE));
         assertNotNull(intent.getData());
         assertEquals("wear", intent.getData().getScheme());
-        assertEquals(WearLaunch.PATH, intent.getData().getPath());
+        assertEquals(GusLaunch.PATH, intent.getData().getPath());
     }
 
     /** The failure the future carried, or null when it resolved. */
@@ -66,7 +66,7 @@ public class WearLaunchShapeTest {
     /** The documented rejection: no {@code CATEGORY_BROWSABLE} means the call is refused. */
     @Test
     public void missingBrowsableIsRejected() {
-        Intent bad = new Intent(Intent.ACTION_VIEW).setData(Uri.parse("wear://*" + WearLaunch.PATH));
+        Intent bad = new Intent(Intent.ACTION_VIEW).setData(Uri.parse("wear://*" + GusLaunch.PATH));
         RemoteActivityHelper helper = new RemoteActivityHelper(ctx(), Executors.newSingleThreadExecutor());
         Throwable failure = failureOf(helper.startRemoteActivity(bad, null));
         assertNotNull("the library accepted an intent with no CATEGORY_BROWSABLE", failure);
@@ -80,7 +80,7 @@ public class WearLaunchShapeTest {
     @Test
     public void ourIntentPassesTheLibraryValidation() {
         RemoteActivityHelper helper = new RemoteActivityHelper(ctx(), Executors.newSingleThreadExecutor());
-        Throwable failure = failureOf(helper.startRemoteActivity(WearLaunch.intent(), null));
+        Throwable failure = failureOf(helper.startRemoteActivity(GusLaunch.intent(), null));
         assertFalse("our intent was refused for its shape: " + failure, failure instanceof IllegalArgumentException);
     }
 }

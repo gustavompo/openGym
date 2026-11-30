@@ -78,7 +78,7 @@ describe('the workout-scoped foreground service (M4.7)', () => {
     expect(wearSessionStatus().sent).toBeNull()
   })
 
-  // The plugin reads `WearSessionService.isRunning()` before `onStartCommand` can have run, so it is
+  // The plugin reads `GusSessionService.isRunning()` before `onStartCommand` can have run, so it is
   // false on every successful start. Treating it as the success signal would re-send the start on
   // every publish for the whole workout.
   it('does not treat the plugin running:false right after a start as a failure', async () => {

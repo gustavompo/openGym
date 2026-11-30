@@ -12,11 +12,11 @@ import org.junit.Test;
  * disappearing is an ordinary event). The phone broadcasts to whatever set it has; the watch picks
  * one phone deterministically on its own side.
  */
-public class WearNodeSetTest {
+public class GusNodeSetTest {
 
     @Test
     public void aNodeAppearingIsReportedOnceAndIsThenRemembered() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         assertTrue(nodes.isEmpty());
         assertTrue("the first sighting is the event", nodes.add("watch-1"));
         assertFalse("a repeat is not a new appearance", nodes.add("watch-1"));
@@ -26,7 +26,7 @@ public class WearNodeSetTest {
 
     @Test
     public void aNodeDisconnectIsJustARemoval() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         nodes.add("watch-1");
         assertTrue(nodes.remove("watch-1"));
         assertFalse(nodes.remove("watch-1"));
@@ -36,7 +36,7 @@ public class WearNodeSetTest {
 
     @Test
     public void aReconnectingNodeAppearsAgain() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         nodes.add("watch-1");
         nodes.remove("watch-1");
         assertTrue(nodes.add("watch-1"));
@@ -45,7 +45,7 @@ public class WearNodeSetTest {
 
     @Test
     public void theOrderIsInsertionOrderSoABroadcastIsDeterministic() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         nodes.add("watch-b");
         nodes.add("watch-a");
         nodes.add("watch-c");
@@ -54,7 +54,7 @@ public class WearNodeSetTest {
 
     @Test
     public void anEmptyOrNullNodeIdIsNotANode() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         assertFalse(nodes.add(null));
         assertFalse(nodes.add(""));
         assertTrue(nodes.isEmpty());
@@ -62,7 +62,7 @@ public class WearNodeSetTest {
 
     @Test
     public void replaceTakesAFreshEnumeration() {
-        WearNodeSet nodes = new WearNodeSet();
+        GusNodeSet nodes = new GusNodeSet();
         nodes.add("stale-1");
         nodes.add("stale-2");
         nodes.replace(Arrays.asList("watch-1", "watch-2"));

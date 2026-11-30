@@ -29,9 +29,9 @@ import java.util.Map;
  * <p>Decoding is total, like both other implementations: malformed JSON, a wrong-typed field, an
  * unknown {@code type} and an unsupported {@code v} all answer {@code null}, and a dropped frame
  * never breaks the link. No Android API is used here, so all of it runs under a plain JVM unit test
- * ({@code app/src/test/java/ch/duartesantos/opengym/WearWireTest.java}).
+ * ({@code app/src/test/java/ch/duartesantos/opengym/GusWireTest.java}).
  */
-public final class WearWire {
+public final class GusWire {
 
     /** The only major version that exists today. */
     public static final int PROTOCOL_VERSION = 1;
@@ -70,7 +70,7 @@ public final class WearWire {
     /** A frame is a small JSON object; anything larger is a mistake (mirrors the TCP plugin's cap). */
     public static final int MAX_FRAME_CHARS = 64 * 1024;
 
-    private WearWire() {}
+    private GusWire() {}
 
     /** One decoded frame. Fields the frame's {@code type} does not carry stay at their defaults. */
     public static final class Frame {

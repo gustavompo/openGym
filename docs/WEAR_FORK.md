@@ -108,11 +108,11 @@ Verify with `apksigner verify --print-certs <apk>`, or `./gradlew :app:signingRe
 |---|---|
 | `frontend/package.json` | `cross-env` dependency; `build:mobile` uses it |
 | `frontend/package-lock.json` | the lockfile entry for it |
-| `frontend/src/main.jsx` | one import, one call: `startWearLink()` — a no-op outside Android |
+| `frontend/src/main.jsx` | one import, one call: `startGusLink()` — a no-op outside Android |
 | `frontend/src/store/useStore.js` | two imports; `publishWear(S)` inside `persist` (**the single place the document is saved**, which is therefore the single place the mirror is told); the `applyWatchCommand(cmd, ui)` action |
 | `frontend/android/app/build.gradle` | `apply from: rootProject.file('keystore.gradle')`; `play-services-wearable`; comments |
 | `frontend/android/variables.gradle` | `playServicesWearableVersion = '19.0.0'` (newest release resolving against compileSdk 35) |
-| `frontend/android/app/src/main/AndroidManifest.xml` | `.WearDataLayerService` (exported, filtered to `/opengym/wear`) and `.WearSessionService` (`specialUse` foreground) |
+| `frontend/android/app/src/main/AndroidManifest.xml` | `.GusDataLayerService` (exported, filtered to `/opengym/wear`) and `.GusSessionService` (`specialUse` foreground) |
 | `frontend/android/app/src/main/res/values/strings.xml` | the foreground service's notification strings |
 | `frontend/android/app/src/main/java/ch/duartesantos/opengym/MainActivity.java` | bridge registration |
 | `frontend/android/.gitignore` | ignores `keystore.properties` |
@@ -125,11 +125,11 @@ Verify with `apksigner verify --print-certs <apk>`, or `./gradlew :app:signingRe
   (lifecycle, `rev`, retry, the Data Layer/TCP choice), `wear-session.js` (the workout-scoped
   foreground service), `wear-sink.js` (the publish hook `useStore` calls). Each has a `.test.js`
   beside it, plus `frontend/src/store/useStore.watch-command.test.jsx`.
-- **Java**: `WearWire.java` (frame codec, mirrors `wear-frames.js`), `WearLink.java` (link state),
-  `WearBridgePlugin.java` (the Capacitor plugin + the TCP relay), `WearDataLayer.java`,
-  `WearDataLayerService.java` (**answers the watch from native code while the WebView is frozen**),
-  `WearSessionService.java`, `WearStateCache.java` (persisted last-`state` file), `WearLinkPolicy.java`,
-  `WearNodeSet.java`, plus unit tests for the last four.
+- **Java**: `GusWire.java` (frame codec, mirrors `wear-frames.js`), `GusLink.java` (link state),
+  `GusBridgePlugin.java` (the Capacitor plugin + the TCP relay), `GusDataLayer.java`,
+  `GusDataLayerService.java` (**answers the watch from native code while the WebView is frozen**),
+  `GusSessionService.java`, `GusStateCache.java` (persisted last-`state` file), `GusLinkPolicy.java`,
+  `GusNodeSet.java`, plus unit tests for the last four.
 - `frontend/android/keystore.gradle` — the signing wiring (canonical copy also lives in the outer
   project's `keystore\`).
 - `scripts/build-android.ps1` — the one-command build.

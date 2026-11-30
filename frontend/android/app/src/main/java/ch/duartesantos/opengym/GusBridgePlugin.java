@@ -56,7 +56,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Nothing is exported to other apps and no permission is asked for beyond {@code INTERNET}.
  */
 @CapacitorPlugin(name = "WearBridge")
-public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
+public class GusBridgePlugin extends Plugin implements GusLink.FrameSink {
 
     private static final String TAG = "WearBridge";
 
@@ -86,8 +86,8 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
         // both of them go through, so nothing above this class knows which one carried anything.
         // Decision 3: the native copy of the newest `state` frame is kept from here, and the
         // WearableListenerService answers `hello` from it while the WebView is frozen.
-        WearLink.install(getContext());
-        WearLink link = WearLink.get(getContext());
+        GusLink.install(getContext());
+        GusLink link = GusLink.get(getContext());
         if (link != null) {
             link.attach(this);
             // Nodes already connected before the page booted (the ordinary case: the watch was up
@@ -99,7 +99,7 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
     @Override
     protected void handleOnDestroy() {
         destroyed = true;
-        WearLink link = WearLink.peek();
+        GusLink link = GusLink.peek();
         if (link != null) link.detach(this);
         stopListening();
         super.handleOnDestroy();
@@ -171,11 +171,11 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
             return;
         }
         boolean ok = writeFrame(frame);
-        WearLink link = WearLink.get(getContext());
+        GusLink link = GusLink.get(getContext());
         boolean cached = false;
         if (link != null) {
             link.onJsFrame(frame);
-            cached = WearWire.TYPE_STATE.equals(typeOf(frame));
+            cached = GusWire.TYPE_STATE.equals(typeOf(frame));
         }
         JSObject out = new JSObject();
         out.put("sent", ok);
@@ -196,13 +196,13 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
         // What native code knows on its own — the part that has to answer while the WebView is
         // frozen. `stateAgeMs` is the honest staleness of the cache. `jsAttached` false means every
         // command from the watch would be refused rather than faked.
-        WearLink link = WearLink.get(getContext());
+        GusLink link = GusLink.get(getContext());
         if (link != null) {
             for (Map.Entry<String, Object> entry : link.snapshot().entrySet()) {
                 out.put(entry.getKey(), entry.getValue());
             }
         }
-        out.put("session", WearSessionService.isRunning());
+        out.put("session", GusSessionService.isRunning());
         call.resolve(out);
     }
 
@@ -221,10 +221,10 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
             return;
         }
         boolean active = Boolean.TRUE.equals(call.getBoolean("active", Boolean.FALSE));
-        Intent intent = new Intent(ctx, WearSessionService.class);
-        intent.setAction(WearSessionService.ACTION_SESSION);
-        intent.putExtra(WearSessionService.EXTRA_ACTIVE, active);
-        intent.putExtra(WearSessionService.EXTRA_TITLE, call.getString("title"));
+        Intent intent = new Intent(ctx, GusSessionService.class);
+        intent.setAction(GusSessionService.ACTION_SESSION);
+        intent.putExtra(GusSessionService.EXTRA_ACTIVE, active);
+        intent.putExtra(GusSessionService.EXTRA_TITLE, call.getString("title"));
         boolean started = true;
         try {
             if (active) ContextCompat.startForegroundService(ctx, intent);
@@ -235,7 +235,7 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
         }
         JSObject out = new JSObject();
         out.put("started", started);
-        out.put("running", WearSessionService.isRunning());
+        out.put("running", GusSessionService.isRunning());
         call.resolve(out);
     }
 
@@ -250,7 +250,7 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
             call.reject("no context");
             return;
         }
-        WearLink link = WearLink.get(ctx);
+        GusLink link = GusLink.get(ctx);
         int attempted = link == null ? 0 : link.launchWatch();
         JSObject out = new JSObject();
         out.put("requested", true);
@@ -261,10 +261,10 @@ public class WearBridgePlugin extends Plugin implements WearLink.FrameSink {
 
     /**
      * The frame's {@code type}, or null when it does not decode. Used only to report {@code cached}
-     * from {@link #send}; the caching itself happens in {@link WearLink#onJsFrame}.
+     * from {@link #send}; the caching itself happens in {@link GusLink#onJsFrame}.
      */
     private static String typeOf(String frame) {
-        WearWire.Frame parsed = WearWire.parse(frame);
+        GusWire.Frame parsed = GusWire.parse(frame);
         return parsed == null ? null : parsed.type;
     }
 

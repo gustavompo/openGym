@@ -38,9 +38,9 @@ import java.util.concurrent.Executors;
  * (foreground / backgrounded / screen off / force-stopped). Nothing here claims that. Findings:
  * {@code docs/notes/26-watch-autolaunch-findings.md}.
  */
-public final class WearLaunch {
+public final class GusLaunch {
 
-    public static final String TAG = "WearLaunch";
+    public static final String TAG = "GusLaunch";
 
     /**
      * The path the watch app's activity filter declares. The host of a {@code wear://} URI is not
@@ -63,7 +63,7 @@ public final class WearLaunch {
                 .setData(Uri.parse("wear://*" + PATH));
     }
 
-    private WearLaunch() {}
+    private GusLaunch() {}
 
     /** Launches on one node (or every watch, when {@code nodeId} is null). Never throws. */
     public static boolean launch(Context ctx, String nodeId) {

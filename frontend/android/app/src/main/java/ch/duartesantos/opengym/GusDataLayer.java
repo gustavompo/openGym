@@ -17,8 +17,8 @@ import java.util.List;
  * The Play services calls behind the Wear OS Data Layer carrier: nodes, a message per frame, and one
  * {@code DataItem} for {@code state}.
  *
- * <p>Framing is the whole of what this class knows, exactly like {@link WearBridgePlugin}'s TCP
- * socket: one frame per message, or per {@code DataItem} value at {@link WearWire#PATH} — protocol
+ * <p>Framing is the whole of what this class knows, exactly like {@link GusBridgePlugin}'s TCP
+ * socket: one frame per message, or per {@code DataItem} value at {@link GusWire#PATH} — protocol
  * §1. Which frame goes which way is a single rule and lives in {@link #sendFrame}.
  *
  * <p>Every call is wrapped: on a device without Play services (or without a paired node) these APIs
@@ -27,16 +27,16 @@ import java.util.List;
  * {@code docs/notes/12-datalayer-decisions.md} §7), so the failure path is the one that actually
  * runs here.
  */
-final class WearDataLayer {
+final class GusDataLayer {
 
-    private static final String TAG = "WearDataLayer";
+    private static final String TAG = "GusDataLayer";
 
     interface NodeList {
         /** The connected node ids, or null when the Data Layer could not be asked at all. */
         void onNodes(List<String> nodeIds);
     }
 
-    private WearDataLayer() {}
+    private GusDataLayer() {}
 
     /**
      * Enumerates the connected nodes once. The Data Layer addresses nodes, not addresses
@@ -66,7 +66,7 @@ final class WearDataLayer {
         if (nodeId == null || nodeId.isEmpty() || frame == null) return;
         try {
             Wearable.getMessageClient(ctx)
-                    .sendMessage(nodeId, WearWire.PATH, frame.getBytes(StandardCharsets.UTF_8))
+                    .sendMessage(nodeId, GusWire.PATH, frame.getBytes(StandardCharsets.UTF_8))
                     .addOnFailureListener(e -> Log.w(TAG, "send to " + nodeId + " failed: " + e));
         } catch (Exception e) {
             Log.w(TAG, "send to " + nodeId + " could not even be attempted: " + e);
@@ -82,7 +82,7 @@ final class WearDataLayer {
     static void putState(Context ctx, String frame) {
         if (frame == null) return;
         try {
-            PutDataRequest request = PutDataRequest.create(WearWire.PATH).setData(frame.getBytes(StandardCharsets.UTF_8));
+            PutDataRequest request = PutDataRequest.create(GusWire.PATH).setData(frame.getBytes(StandardCharsets.UTF_8));
             Wearable.getDataClient(ctx)
                     .putDataItem(request)
                     .addOnFailureListener(e -> Log.w(TAG, "putDataItem failed: " + e));
@@ -104,9 +104,9 @@ final class WearDataLayer {
      * durable carrier and the live one coexist. Do not "fix" the duplication.
      */
     static void sendFrame(Context ctx, String frame, List<String> nodes) {
-        WearWire.Frame parsed = WearWire.parse(frame);
+        GusWire.Frame parsed = GusWire.parse(frame);
         if (parsed == null) return;
-        if (WearWire.TYPE_STATE.equals(parsed.type)) {
+        if (GusWire.TYPE_STATE.equals(parsed.type)) {
             putState(ctx, frame);
         }
         for (String nodeId : nodes) send(ctx, nodeId, frame);
@@ -117,10 +117,10 @@ final class WearDataLayer {
         if (event == null || event.getType() != DataEvent.TYPE_CHANGED) return null;
         DataItem item = event.getDataItem();
         if (item == null || item.getUri() == null) return null;
-        if (!WearWire.PATH.equals(item.getUri().getPath())) return null;
+        if (!GusWire.PATH.equals(item.getUri().getPath())) return null;
         byte[] data = item.getData();
         if (data == null || data.length == 0) return null;
-        if (data.length > WearWire.MAX_FRAME_CHARS) return null;
+        if (data.length > GusWire.MAX_FRAME_CHARS) return null;
         return new String(data, StandardCharsets.UTF_8);
     }
 

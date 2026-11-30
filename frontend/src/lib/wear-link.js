@@ -8,7 +8,7 @@
 //  - the protocol policy the phone owns: version negotiation, the `rev` high-water for relative
 //    commands, and the bounded set of applied command ids that makes a replay safe.
 //
-// What this file is not: the transport. `WearBridgePlugin.java` owns the TCP socket and the
+// What this file is not: the transport. `GusBridgePlugin.java` owns the TCP socket and the
 // newline framing, and knows nothing about JSON beyond passing a line through. That split is what
 // lets the identical frames travel the Data Layer later without touching any of this.
 //
@@ -21,7 +21,7 @@ import { useUI } from '../store/useUI.js'
 import { projectState, projectionKey } from './wear-projection.js'
 import { publishWear, setWearSink } from './wear-sink.js'
 import { setWearSessionDriver, syncWearSession, wearSessionStatus } from './wear-session.js'
-import { maybeLaunchWatch, setWearLaunchDriver, wearLaunchStatus } from './wear-launch.js'
+import { maybeLaunchWatch, setGusLaunchDriver, wearLaunchStatus } from './wear-launch.js'
 import {
   ACK_APPLIED,
   ACK_DUPLICATE,
@@ -296,7 +296,7 @@ function onLink(state) {
  * Starts the link. Android + the mobile build only: the web build has no `WearBridge` plugin and
  * nothing to talk to, so this is a no-op there and the whole module folds away behind `MOBILE`.
  */
-export async function startWearLink({ port = DEFAULT_TCP_PORT } = {}) {
+export async function startGusLink({ port = DEFAULT_TCP_PORT } = {}) {
   if (started) return bridge
   if (!MOBILE) return null
   if (Capacitor.getPlatform() !== 'android') return null
@@ -313,7 +313,7 @@ export async function startWearLink({ port = DEFAULT_TCP_PORT } = {}) {
   // The service starts on a projection edge, so the driver is installed before the first publish.
   setWearSessionDriver(call => bridge.session(call))
   // And the launch follows the trigger set in `lib/wear-launch.js`, installed the same way.
-  setWearLaunchDriver(call => bridge.launch(call))
+  setGusLaunchDriver(call => bridge.launch(call))
   useUI.subscribe((s, prev) => {
     if (s.timer !== prev.timer) publish()
   })
@@ -337,7 +337,7 @@ export async function startWearLink({ port = DEFAULT_TCP_PORT } = {}) {
  * Read-only view of the link for the on-device evidence and the debug console.
  *
  * `revEpoch` is `'fresh'` while this context found no persisted `rev` — the state in which
- * [startWearLink] announces itself to the watch — and `'continued'` once it took one over.
+ * [startGusLink] announces itself to the watch — and `'continued'` once it took one over.
  */
 export function wearLinkStatus() {
   return {
