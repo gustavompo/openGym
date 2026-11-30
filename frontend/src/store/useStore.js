@@ -33,6 +33,8 @@ import { DEFAULT_TEMPLATE_ID } from '../lib/structuralBalanceTemplates.js'
 import { WC_DEFAULT } from '../lib/workout-controls.js'
 import { sanitizeAccent, NEW_ACCENT } from '../lib/accent.js'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
+import { publishWear } from '../lib/wear-sink.js'
+import { applyWatchCommandTo } from '../lib/wear-commands.js'
 
 const KEY = 'gym_state_v1'
 // Where the saved copy stands with the server: the revision it descends from, and its own `_ts`
@@ -758,6 +760,11 @@ export const useStore = create((set, get) => {
     // iOS ending it in the background before the page's timers run again) lost the last set.
     const workoutMoved = MOBILE && JSON.stringify(get()?.S?.active ?? null) !== JSON.stringify(S.active ?? null)
     set({ S })
+    // The watch's mirror of the running workout (lib/wear-link.js, docs/protocol.md §3.1). This is
+    // the one place the saved document is written — an edit, a pull, an adoption, a restored
+    // backup, a finished workout — so it is the one place the mirror has to be told. Before the
+    // bridge starts there is no sink and this is free.
+    publishWear(S)
     // A copy that replaces the last one wholesale and keeps an older stamp — adopted from the
     // server — goes to the file at once. Until it does, the file holds the copy it replaced,
     // which looks newer, and a start in between would take that one back (restoreFromMirror).
@@ -1591,6 +1598,25 @@ export const useStore = create((set, get) => {
         clearTimeout(backupTm)
         backupTm = setTimeout(() => { backupTm = null; get().autoBackupNow() }, AUTO_BACKUP_SOON_MS)
       }
+    },
+    // A command from the watch (docs/protocol.md §4), applied to this device's own document.
+    //
+    // The mutation itself lives in lib/wear-commands.js and reuses the same helpers the on-screen
+    // controls do (`nextOpenSet` is what the space bar ticks with, `cascadeWeight` is what a typed
+    // weight does); the rest is started through the same `useUI` actions the rest bar's buttons
+    // call, passed in by the link so this store keeps no second path to the UI store.
+    //
+    // Nothing is written when the command is refused: a no-op persist would stamp `_ts` and push,
+    // which would make a rejected command look like a change on the wire and in the sync log.
+    applyWatchCommand(cmd, ui) {
+      const prev = get().S
+      const S = clone(prev)
+      const r = applyWatchCommandTo(S, ui, cmd)
+      if (r.changed) {
+        S._ts = stampChange(prev, S, Date.now())
+        persist(S, true)
+      }
+      return { applied: r.changed || !!r.restartApplied, reason: r.reason ?? null }
     },
     // An edit of a saved workout (lib/session-edit.js) is saved or dropped like any other change:
     // the store's own sync takes it to the server, and a conflict on the way is settled by

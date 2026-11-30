@@ -1,5 +1,23 @@
 apply plugin: 'com.android.application'
 
+// ---------------------------------------------------------------------------
+// Shared signing identity — openGym Wear OS fork.
+//
+// The watch companion and this phone app must be signed with the SAME
+// certificate for the Wearable Data Layer to route between them: Play services
+// matches on package name AND signing key. Credentials live in
+// keystore.properties, which is gitignored and is not part of this repo.
+//
+//   canonical copy: F:\android\projects\opengym-wearos\keystore\keystore.properties
+//   expected here : frontend/android/keystore.properties  (beside settings.gradle)
+//
+// keystore.gradle does the wiring, for both the debug and the release build
+// type. If keystore.properties is absent it does nothing and the build falls
+// back to the default Android debug key — anyone without the shared keystore
+// can still build this project.
+// ---------------------------------------------------------------------------
+apply from: rootProject.file('keystore.gradle')
+
 android {
     namespace = "ch.duartesantos.opengym"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -36,6 +54,10 @@ android {
             // can live on one device. The name/icon label is overridden by the debug resource
             // overlay in src/debug/res. The release build (the "real" app) is untouched.
             applicationIdSuffix ".test"
+            // Signing is wired by keystore.gradle above. Note that the '.test'
+            // suffix means this APK's package name does NOT match the watch
+            // app's, which the Data Layer also requires — see
+            // docs/notes/03-opengym-fork-build.md.
         }
     }
     // Where the app is installed from. "sideload" is the APK on GitHub and opengym.ch: it checks
@@ -128,6 +150,15 @@ dependencies {
     // the APK and the Play build only; without Garmin Connect every call answers "no Garmin".
     sideloadImplementation "com.garmin.connectiq:ciq-companion-app-sdk:$connectIqMobileSdkVersion@aar"
     playImplementation "com.garmin.connectiq:ciq-companion-app-sdk:$connectIqMobileSdkVersion@aar"
+    // ---- the Gus watch bridge (our fork's Wear OS integration) --------------------------------
+    // Lives in app/src/main, so it needs the carrier in EVERY variant, not just play/sideload.
+    // The Wearable Data Layer: the message/data-item path between this app and our watch app, and
+    // the WearableListenerService AMS will unfreeze the process for.
+    implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
+    // The phone->watch launch (M8): the one action the Data Layer cannot perform, raising the
+    // watch's activity. RemoteActivityHelper is NOT in play-services-wearable.
+    implementation "androidx.wear:wear-remote-interactions:$wearRemoteInteractionsVersion"
+    implementation "com.google.guava:guava:$guavaVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     // The real org.json for the JVM tests (WidgetContentTest): android.jar only has stubs of it.

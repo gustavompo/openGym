@@ -10,6 +10,9 @@ import { registerDailyFormSource } from './lib/daily-form.js'
 // always had (before index.css), although their screens are now loaded on demand (App.jsx).
 import './admin.css'
 import './coach.css'
+// The Gus watch bridge (lib/wear-link.js). Independent of upstream's watch-sync: different
+// Capacitor plugin name, different Data Layer paths, so both can be live in one build.
+import { startWearLink } from './lib/wear-link.js'
 import './index.css'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
@@ -51,6 +54,11 @@ startMediaSync(useStore)
 startNativeKeyboard()
 // The daily-form check-in feeds the automatic deload suggestion (lib/deload-cycle.js).
 registerDailyFormSource()
+
+// The phone half of the openGym ↔ watch link (docs/protocol.md): publish the running workout, apply
+// the watch's commands. Android + the mobile build only, and it needs no Google account — the TCP
+// relay is what the emulators can actually exercise (docs/plan.md §1.4). A no-op everywhere else.
+startWearLink().catch(() => {})
 
 // Not in the mobile build: the native shell already serves everything from disk.
 if (!MOBILE && 'serviceWorker' in navigator && location.protocol === 'https:') {

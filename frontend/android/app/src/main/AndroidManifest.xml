@@ -249,6 +249,40 @@
              not media playback. -->
         <!-- The Wear OS watch app's events (WatchBridgePlugin): each one stored even with the app
              closed, then let go of in the Data Layer. Only our own watch app's paths. -->
+        <!-- ===== the Gus watch bridge: our Wear OS integration, side by side with upstream's,
+             Path namespace /opengym/wear. Upstream's watch app uses /opengym/snapshot,
+             /opengym/event/ and /opengym/open, so the two never see each other's frames. -->
+        <!-- Wear OS Data Layer: the only component Android's app freezer will unfreeze the process
+             for, which is why the watch is answered from here rather than from JS (see WearLink and
+             docs/notes/12-datalayer-decisions.md §3). Exported because Play services is another app
+             and an unexported component cannot receive anything from it; every path but
+             /opengym/wear is ignored. No permission is asked for. -->
+        <service
+            android:name=".WearDataLayerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/opengym/wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/opengym/wear" />
+            </intent-filter>
+        </service>
+
+        <!-- Foreground for as long as a workout is running (M4.7). Without it Android freezes the
+             process ~50 s after the app stops being visible and the WebView — which owns the store
+             actions every watch command goes through — stops running JS entirely.
+             specialUse: this is a workout in progress, not media, and not a location service. -->
+        <service
+            android:name=".WearSessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a workout in progress reachable from the paired watch." />
+        </service>
+
         <service
             android:name=".WatchListenerService"
             android:exported="true">

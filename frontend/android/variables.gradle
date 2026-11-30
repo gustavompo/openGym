@@ -28,4 +28,13 @@ ext {
     wearProtolayoutVersion = '1.3.0'
     wearOngoingVersion = '1.1.0'
     wearComplicationsVersion = '1.2.1'
-}
+
+    // ---- the Gus watch bridge (WearLaunch.java) --------------------------------------------
+    // Phone→watch launch (M8). Deliberately NOT play-services-wearable: RemoteActivityHelper is
+    // absent from that artifact (checked against 19.0.0 and 20.0.1); it lives here.
+    // Findings: docs/notes/26-watch-autolaunch-findings.md §2.
+    wearRemoteInteractionsVersion = '1.2.0'
+    // startRemoteActivity() returns a Guava ListenableFuture, and play services pins the
+    // interface-only `listenablefuture` artifact to `9999.0-empty-to-avoid-conflict-with-guava`,
+    // so the class only exists if full Guava is on the classpath.
+    guavaVersion = '31.1-android'

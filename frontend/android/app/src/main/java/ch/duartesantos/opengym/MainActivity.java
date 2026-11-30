@@ -43,6 +43,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NfcTagsPlugin.class);
         registerPlugin(WidgetBridgePlugin.class);
         registerPlugin(WatchBridgePlugin.class);
+        // The Gus watch bridge: our own plugin name ("WearBridge"), our own Data Layer paths and a
+        // framing-only TCP relay for the emulators. Deliberately registered next to upstream's
+        // WatchBridgePlugin so both watch apps stay testable from one build.
+        registerPlugin(WearBridgePlugin.class);
         registerPlugin(OrientationPlugin.class);
         registerPlugin(ReminderSoundPlugin.class);
         // Text size "Like the phone": the system font scale goes to the page, not to the WebView's zoom.
